@@ -18,7 +18,7 @@ SHORTCUT_ICON = "zona_splash_icon.png"
 # Library artwork, copied into userdata/<user>/config/grid/ as <appid><suffix>.<png|jpg>
 GRID_ARTWORK = {
     "p": "cover_600x900.jpg",              # cover (portrait capsule)
-    "": "wide-cover_920x430.jpeg",         # wide cover
+    "": "wide-cover_920x430.jpg",         # wide cover
     "_hero": "background_3840x1240.jpg",   # background
     "_logo": "logo_720x720.png",           # logo over the background
 }

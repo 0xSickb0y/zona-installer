@@ -2,7 +2,7 @@
 
 # zona-installer
 
-Linux installer for the **ZONA** modpack for S.T.A.L.K.E.R.: Anomaly, written in Python.
+Linux installer for the **ZONA** modpack for S.T.A.L.K.E.R.: Anomaly
 
 ### **[Website](https://stalker-zona.com/) · [Discord](https://discord.gg/zona)**
 
