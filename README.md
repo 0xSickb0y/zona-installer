@@ -199,31 +199,43 @@ zona --help
 pyproject.toml
 zona/
 ├── main.py                   # entry point, dispatches the commands
-├── config.toml               # what gets installed (URLs, md5s, destinations)
+├── config.toml               # what gets installed (URLs, md5s, destinations, HUD/exes choices)
 ├── core/
 │   ├── config.py             # reads config.toml, defines the CLI with argparse
+│   ├── banner.py             # random startup banner and tip from assets/
 │   ├── log.py                # colored logging
-│   └── utils.py              # helpers (yes_or_no)
+│   ├── progress.py           # single-line download progress, shared by concurrent downloads
+│   └── utils.py              # prompts (yes_or_no, choose menu)
 ├── download/
 │   ├── __init__.py           # `zona download`
 │   └── download.py           # HTTP, GitHub release and torrent (aria2c) downloads
 ├── setup/
 │   ├── __init__.py           # `zona setup`: download, verify, directories, prefix
-│   ├── path_ops.py           # path resolution, directory ops, Steam/tool discovery
+│   ├── path_ops.py           # path resolution, directory ops, Steam/Proton/tool discovery
 │   ├── hash_verification.py  # md5 and GE-Proton sha512 checks
 │   ├── modpack.py            # picks/recovers the single or multipart modpack source
-│   ├── proton.py             # downloads and installs GE-Proton
+│   ├── proton.py             # picks an installed Proton or downloads GE-Proton
 │   └── runner.py             # dependency installs, prefix creation, running exes
 ├── install/
-│   ├── __init__.py           # `zona install`: extraction and MO2 config
+│   ├── __init__.py           # `zona install`: extraction, HUD, modded exes, MO2 config
 │   ├── extract.py            # 7z extraction
-│   └── steam.py              # Steam shortcut, compat tool and prefix
+│   └── steam.py              # Steam shortcut, artwork, compat tool and prefix
 ├── mo2/
 │   ├── __init__.py           # `zona mo2`: launch Mod Organizer 2
+│   ├── modlist.py            # enable/disable mods in a profile's modlist.txt
 │   └── stylesheet.py         # `zona stylesheet` / --mo2-stylesheet: MO2 theme
-└── templates/
-    ├── ModOrganizer.ini      # MO2 config template
-    └── nxmhandler.ini        # nxm link handler template
+├── keybinds/
+│   └── __init__.py           # `zona keybinds`: open the keybind pictures
+├── templates/
+│   ├── ModOrganizer.ini      # MO2 config template
+│   └── nxmhandler.ini        # nxm link handler template
+└── assets/
+    ├── ascii/                # startup banners (one .txt per banner)
+    ├── tips.txt              # tips shown under the banner
+    ├── keybinds/             # keybind pictures
+    ├── mo2/stylesheet/       # S.T.A.L.K.E.R. MO2 theme
+    ├── steam/                # Steam library artwork and icon
+    └── readme-banner.png     # README header image
 ```
 
 ## Roadmap
