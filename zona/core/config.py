@@ -67,7 +67,7 @@ def cli_arguments():
     common.add_argument(
         "-p", "--proton-prefix",
         metavar="DIR",
-        help="Steam Proton prefix to use (typically a compatdata/<appid>/pfx folder; default: Steam-managed runtime path)",
+        help="Wine prefix to use, the folder that holds drive_c (default: <install dir>/prefix/pfx; not with --steam)",
     )
 
     sub = parser.add_subparsers(dest="command", metavar="<command>")
@@ -81,6 +81,17 @@ def cli_arguments():
     hud_choice.add_argument(
         "--bhs-hud", dest="hud", action="store_const", const="bhs",
         help="Install the BHS HUD (disables the Medik health monitor mods in the SSS23.5 profile)",
+    )
+
+    profiles = read_toml_configs()["choices"]["profile"]
+    profile_parser = argparse.ArgumentParser(add_help=False)
+    profile_parser.add_argument(
+        "--mo2-profile",
+        type=str.lower,  # POTATO / potato both work
+        choices=list(profiles["options"]),
+        metavar="{" + ",".join(o.upper() for o in profiles["options"]) + "}",
+        help=f"MO2 profile to open on (default: {profiles['default'].upper()}): "
+             + ", ".join(f"{k.upper()} = '{v}'" for k, v in profiles["options"].items()),
     )
 
     download_parser = argparse.ArgumentParser(add_help=False)
@@ -106,7 +117,7 @@ def cli_arguments():
 
     install_parser = sub.add_parser(
         "install",
-        parents=[common, hud_parser],
+        parents=[common, hud_parser, profile_parser],
         help="Download and install the modpack",
         description="Verify and install the ZONA modpack.",
     )
@@ -139,7 +150,7 @@ def cli_arguments():
     mo2_parser.add_argument(
         "-i", "--install-dir",
         metavar="DIR",
-        help="Where to install ZONA (default: install_dir from config.toml)",
+        help="Where ZONA is installed (default: install_dir from config.toml)",
     )
     mo2_parser.add_argument(
         "-s", "--steam-runners",
@@ -153,17 +164,17 @@ def cli_arguments():
         help="Use this Proton instead of GE-Proton, e.g. "
              "'~/.steam/steam/steamapps/common/Proton - Experimental' (the folder holding the 'proton' script)",
     )
-    mo2_parser.add_argument(
-        "-p", "--proton-prefix",
-        metavar="DIR",
-        help="Steam Proton prefix to use (typically a compatdata/<appid>/pfx folder; default: Steam-managed runtime path)",
-    )
 
     mo2_command = sub.add_parser(
         "mo2",
-        parents=[mo2_parser, hud_parser],
-        help="Install or validate just Mod Organizer 2 in the Proton prefix",
-        description="Ensure the MO2 installation exists without re-running the full modpack install flow.",
+        parents=[mo2_parser, hud_parser, profile_parser],
+        help="Launch Mod Organizer 2 through Proton",
+        description="Launch ZONA's Mod Organizer 2 through Proton, in the install's prefix (or the Steam shortcut's).",
+    )
+    mo2_command.add_argument(
+        "-p", "--proton-prefix",
+        metavar="DIR",
+        help="Wine prefix to use, the folder that holds drive_c (default: <install dir>/prefix/pfx)",
     )
     mo2_command.add_argument(
         "-a", "--archives-dir",
@@ -180,7 +191,9 @@ def cli_arguments():
         "steam",
         parents=[mo2_parser],
         help="Add Mod Organizer 2 to the Steam library as a non-Steam game",
-        description="Add ZONA's Mod Organizer 2 to the Steam library, forced to GE-Proton and using the installed prefix. Steam must be closed.",
+        description="Add ZONA's Mod Organizer 2 to the Steam library, forced to the chosen Proton. An install "
+                    "outside the Steam libraries is moved into one (common/ for the game, compatdata/ for the "
+                    "prefix), after checking the free space. Steam must be closed.",
     )
 
     stylesheet_parser = argparse.ArgumentParser(add_help=False)

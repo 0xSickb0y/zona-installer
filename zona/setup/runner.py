@@ -10,23 +10,6 @@ from zona.core import utils, config
 DLL_OVERRIDES = config.read_toml_configs()["wine"].get("dll_overrides", "")
 WINETRICKS_LIST_TIMEOUT = 120  # seconds; listing takes a few seconds on a working Wine
 
-PROTONTRICKS_COMMANDS = {
-    "apt": [
-        ["sudo", "apt", "update"],
-        ["sudo", "apt", "install", "-y", "protontricks"],
-    ],
-    "pacman": [
-        ["sudo", "pacman", "-S", "--needed", "--noconfirm", "protontricks"],
-    ],
-    "dnf": [
-        ["sudo", "dnf", "install", "-y", "protontricks"],
-    ],
-    "zypper": [
-        ["sudo", "zypper", "--non-interactive", "install", "protontricks"],
-    ],
-}
-
-
 WINETRICKS_COMMANDS = {
     "apt": [
         ["sudo", "apt", "update"],
@@ -62,7 +45,7 @@ ARIA2_COMMANDS = {
 
 def detect_package_manager():
     """Name of the first supported package manager found on the PATH, or None."""
-    for name in PROTONTRICKS_COMMANDS:
+    for name in WINETRICKS_COMMANDS:
         if shutil.which(name):
             return name
     return None
@@ -125,7 +108,7 @@ def setup_winetricks():
 
 
 # nixpkgs attribute that provides each tool zona can install
-NIX_PACKAGES = {"protontricks": "protontricks", "winetricks": "winetricks", "7zip": "p7zip", "aria2c": "aria2"}
+NIX_PACKAGES = {"winetricks": "winetricks", "7zip": "p7zip", "aria2c": "aria2"}
 
 
 def install_packages(commands_by_manager, package_label="packages"):
@@ -209,21 +192,6 @@ def proton_env(WINE_PREFIX_DIR, STEAM_ROOT, dll_overrides=False):
     if dll_overrides and DLL_OVERRIDES:
         env["WINEDLLOVERRIDES"] = DLL_OVERRIDES
     return env
-
-
-def setup_protontricks():
-    """Make sure protontricks is available (it installs the prefix components). Returns True if it is."""
-    if path_ops.find_protontricks():
-        logger.info("- [protontricks found]")
-        return True
-
-    logger.warning("- [protontricks is not found]")
-    if path_ops.is_nixos():  # nothing to ask: zona prints the Nix commands instead
-        return install_packages(PROTONTRICKS_COMMANDS, "protontricks")
-    if not utils.yes_or_no("Install protontricks now? [Y/n] >>> ", default=True):
-        logger.error("- [protontricks is required to install the prefix components]")
-        return False
-    return install_packages(PROTONTRICKS_COMMANDS, "protontricks")
 
 
 def create_prefix(WINE_PREFIX_DIR, paths):

@@ -342,27 +342,57 @@ def default_install_dir():
 
 
 def place_prefix(steam_dir, real_dir):
-    """Keep the shortcut's prefix in `real_dir` (the install's Steam library) and make Steam's
-    fixed location `steam_dir` (<Steam root>/steamapps/compatdata/<appid>) a symlink to it.
-    A prefix already at `steam_dir` is moved over instead of being rebuilt. Returns True on success."""
+    """Keep the shortcut's prefix in `real_dir` (<library>/steamapps/compatdata/<appid>, the install's
+    Steam library) and make Steam's fixed location `steam_dir` (<Steam root>/steamapps/compatdata/<appid>)
+    a symlink to it. A prefix already there is moved over instead of being rebuilt: Steam's folder itself,
+    or wherever its symlink pointed before. Returns True on success."""
     steam_dir, real_dir = Path(steam_dir), Path(real_dir)
     try:
-        if steam_dir.is_symlink():
-            if steam_dir.resolve() == real_dir.resolve():
-                return True
-        elif steam_dir.is_dir():
+        if steam_dir.is_symlink() and steam_dir.resolve() == real_dir.resolve():
+            return True
+        current = steam_dir.resolve() if steam_dir.is_symlink() else steam_dir
+        has_current = (current / "pfx" / "drive_c").is_dir()
+        has_real = (real_dir / "pfx" / "drive_c").is_dir()
+        if has_current and has_real:
+            logger.warning(f"- [A prefix exists in both '{current}' and '{real_dir}', using the second]")
+        elif has_current:
+            logger.info(f"- [Moving the existing prefix from '{current}' to '{real_dir}' (this can take a while)]")
             if real_dir.exists():
-                # both exist: keep the library's copy; link_directory renames this one to .bak
-                logger.warning(f"- [A prefix exists in both '{steam_dir}' and '{real_dir}', using the second]")
-            else:
-                logger.info(f"- [Moving the existing prefix to '{real_dir}' (this can take a while)]")
-                real_dir.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(steam_dir), str(real_dir))
-        real_dir.mkdir(parents=True, exist_ok=True)
+                real_dir.rmdir()  # an empty leftover; a non-empty one raises and is left alone
+            real_dir.parent.mkdir(parents=True, exist_ok=True)
+            path_ops.move_directory(current, real_dir)
+        # Nothing is created for a fresh install: the link may point at the missing folder until
+        # `zona setup` creates it.
     except OSError as error:
         logger.error(f"- [Could not prepare the prefix in '{real_dir}': {error}]")
         return False
     return path_ops.link_directory(steam_dir, real_dir)
+
+
+def adopt_prefix(target, candidates):
+    """Move the first existing prefix among `candidates` (folders holding pfx/drive_c) to `target`,
+    unless `target` already has one. A symlink at `target` (left by an earlier zona version) is
+    replaced by the folder it pointed to. Returns False if a move fails."""
+    target = Path(target)
+    try:
+        if target.is_symlink():
+            linked = target.resolve()
+            target.unlink()
+            candidates = [linked, *candidates]
+        if (target / "pfx" / "drive_c").is_dir():
+            return True
+        source = next((Path(c) for c in candidates if (Path(c) / "pfx" / "drive_c").is_dir()), None)
+        if source is None:
+            return True
+        logger.info(f"- [Moving the existing prefix from '{source}' to '{target}' (this can take a while)]")
+        if target.exists():
+            target.rmdir()  # an empty leftover; a non-empty one raises and is left alone
+        target.parent.mkdir(parents=True, exist_ok=True)
+        path_ops.move_directory(source, target)
+    except OSError as error:
+        logger.error(f"- [Could not move the prefix to '{target}': {error}]")
+        return False
+    return True
 
 
 def has_shortcut(exe):

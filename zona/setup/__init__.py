@@ -58,22 +58,28 @@ def run(paths, skip_archive_cleanup=False):
         existing_install = existing_install_detected(paths)
 
         if existing_install:
-            logger.info(
-                "- [Existing installation detected; skipping archive download]"
-            )
+            from zona import install  # local: zona.install imports zona.setup
 
             modpack_source = modpack.choose_source(
                 SELECTED_ARTIFACTS, ARCHIVES_DIR
             )
+            # Only the archives of components install.run will extract are fetched/verified:
+            # the chosen HUD, plus anything missing or switched (e.g. another -e build).
+            to_verify = install.needed_artifacts(paths, SELECTED_ARTIFACTS, modpack_source)
+            logger.info(
+                "- [Existing installation detected; only checking the archives it still needs: "
+                + ", ".join(a["id"] for a in to_verify) + "]"
+            )
 
-            to_verify = [
-                a for a in SELECTED_ARTIFACTS
-                if "one_of" not in a or a["id"] == modpack_source
-            ]
-
-            # Verification will happen during directory preparation.
-            verify_ok = None
-            checksum_results = None
+            if "failed" in path_ops.create_directories((ARCHIVES_DIR,)).values():
+                logger.error("- [Could not prepare the archive directory, aborting]")
+                raise SystemExit(1)
+            verify_ok, checksum_results = download.ensure_archives(
+                to_verify, ARCHIVES_DIR
+            )
+            if not verify_ok:
+                logger.error("- [Some needed archives are still missing or corrupted, aborting]")
+                raise SystemExit(1)
 
         else:
             # 1. Pick the modpack source from what is on disk (no hashing yet)
@@ -145,27 +151,22 @@ def run(paths, skip_archive_cleanup=False):
             logger.error("- [Could not get a Proton runner, aborting]")
             raise SystemExit(1)
 
-        # 8. Setup protontricks
-        if not runner.setup_protontricks():
-            logger.error("- [Could not set up protontricks, aborting]")
-            raise SystemExit(1)
-
-        # 9. Setup 7z
+        # 8. Setup 7z
         if not runner.setup_7z():
             logger.error("- [Could not set up 7z, aborting]")
             raise SystemExit(1)
 
-        # 10. Setup winetricks
+        # 9. Setup winetricks
         if not runner.setup_winetricks():
             logger.error("- [Could not set up winetricks, aborting]")
             raise SystemExit(1)
 
-        # 11. Create Wine/Proton prefix
+        # 10. Create Wine/Proton prefix
         if not runner.create_prefix(WINE_PREFIX_DIR, paths):
             logger.error("- [Could not set up wine prefix, aborting]")
             raise SystemExit(1)
 
-        # 12. Install prefix components
+        # 11. Install prefix components
         if not runner.install_components(
             WINE_PREFIX_DIR, WINE_COMPONENTS, paths
         ):

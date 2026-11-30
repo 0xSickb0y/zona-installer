@@ -4,7 +4,7 @@ version = "1.38"
 
 
 [defaults]
-install_dir = "$HOME/Games/ZONA"
+install_dir = "$HOME/Games/S.T.A.L.K.E.R. ZONA"
 archives_dir = "$HOME/Games/.zona_archives"
 
 
@@ -20,6 +20,8 @@ dll_overrides = "wineopenxr=d" # Wine DLL overrides for every Proton run (wineop
 [choices]
 hud  = { default = "clean", options = ["clean", "bhs"] }  # --clean-hud / --bhs-hud
 exes = { default = "regular",    options = ["regular", "mt"] }
+# --mo2-profile: the MO2 profile to open on (written to ModOrganizer.ini's selected_profile)
+profile = { default = "sss23.5", options = { potato = "ZONA V1.38 (Potato)", sss21 = "ZONA V1.38 SSS21 (Basic Graphics)", "sss23.5" = "ZONA V1.38 SSS23.5 (High Graphics)" } }
 
 # group/variant: only installed if the user picked that variant
 
@@ -113,6 +115,8 @@ url = "https://github.com/gtair/filehost-1/releases/download/v1.38/clean_hud.7z"
 md5 = "9261b48994c85707383cef1ccf8e5e97"
 dest = "{install_dir}/anomaly"
 strip_components = 1
+# --mo2-profile choices this HUD works with; any other is refused (a HUD without this list works with all)
+profiles = ["sss23.5"]
 
 
 [[artifacts]]

@@ -107,8 +107,8 @@ def log_result(filename, checksum_label, status):
         checksum_label = f"sha512 {digest[:22]:<22}..."
 
     if status is True:
-        logger.info(f"- [{checksum_label} - {'OK':<7} - {filename}]")
+        logger.info(f"- [{checksum_label} - {'OK'} - {filename}]")
     elif status is False:
-        logger.error(f"- [{checksum_label} - {'FAILED':<7} - {filename}]")
+        logger.error(f"- [{checksum_label} - {'FAILED'} - {filename}]")
     else:
-        logger.warning(f"- [{checksum_label} - {'MISSING':<7} - {filename}]")
+        logger.warning(f"- [{checksum_label} - {'MISSING'} - {filename}]")

@@ -5,6 +5,18 @@ from zona.core.log import logger
 from zona.setup import path_ops
 
 
+def mod_priorities(profile_dir):
+    """{mod name: MO2 priority} from profile_dir/modlist.txt, as MO2 numbers them: the file lists
+    mods from highest to lowest priority, so the last +/- line is 0 (separators count too).
+    Empty if the file can't be read."""
+    try:
+        with open(Path(profile_dir) / "modlist.txt", encoding="utf-8") as f:
+            mods = [line.rstrip("\r\n")[1:] for line in f if line[:1] in ("+", "-")]
+    except OSError:
+        return {}
+    return {name: len(mods) - 1 - index for index, name in enumerate(mods)}
+
+
 def set_mods_enabled(profile_dir, names, enabled):
     """Turn the named mods on or off in profile_dir/modlist.txt (backed up first).
     Order and everything else are kept, line endings included. Returns True on success;

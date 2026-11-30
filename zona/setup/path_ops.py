@@ -4,7 +4,7 @@ import vdf
 import shutil
 import tarfile
 from pathlib import Path
-from zona.core import utils
+from zona.core import utils, progress
 from zona.core.log import logger
 
 
@@ -51,7 +51,7 @@ def verify_and_create_directories(INSTALL_DIR, ARCHIVES_DIR, WINE_PREFIX_DIR, RU
     if ARCHIVES_DIR is not None and artifacts:
         if verify_ok is None or checksum_results is None:
             from zona.setup import hash_verification
-            logger.info(f"- [Verifying archive cache at '{ARCHIVES_DIR}']")
+            logger.info(f"- [Verifying archive cache at '{ARCHIVES_DIR}']\n")
             verify_ok, checksum_results = hash_verification.verify_archives(
                 artifacts, ARCHIVES_DIR
             )
@@ -61,9 +61,7 @@ def verify_and_create_directories(INSTALL_DIR, ARCHIVES_DIR, WINE_PREFIX_DIR, RU
         if keep_archives:
             logger.info("- [Archive cache verified; keeping existing files]")
         else:
-            logger.warning(
-                "- [Archive cache contains missing or corrupted archives]"
-            )
+            logger.warning("- [Archive cache contains missing or corrupted archives]\n")
     if keep_archives:
         listed = [p for p in listed if p != ARCHIVES_DIR]
     results = verify_directories(listed)
@@ -350,19 +348,9 @@ def find_proton_wine(proton):
     return None
 
 
-def find_protontricks():
-    """Path to protontricks, or None if it is not installed."""
-    return shutil.which("protontricks")
-
-
 def find_winetricks():
     """Path to winetricks, or None if it is not installed."""
     return shutil.which("winetricks")
-
-
-def protontricks_installed():
-    """True if protontricks is on the PATH."""
-    return shutil.which("protontricks") is not None
 
 
 def find_7z():
@@ -392,38 +380,109 @@ def steam_default_runners_dir():
     return Path("~/.steam/root/compatibilitytools.d").expanduser()
 
 
-def steam_default_prefix_dir():
-    """Base prefix path for a Steam-managed Proton prefix.
-
-    A Proton prefix is typically under compatdata/<appid>/pfx; when the project leaves
-    the default unset, use Steam's default compatdata layout rather than a hardcoded TOML path.
-    """
-    for root in STEAM_ROOTS:
-        steam_root = Path(root).expanduser()
-        if steam_root.exists():
-            return (steam_root / "compatdata" / "999999" / "pfx").resolve()
-    return (Path("~/.steam/steam/compatdata/999999/pfx").expanduser()).resolve()
+def default_prefix_dir(install_dir):
+    """The prefix used without --steam and -p: inside the install, <install_dir>/prefix/pfx.
+    Proton gets <install_dir>/prefix as STEAM_COMPAT_DATA_PATH and creates pfx/ in it, so the
+    game, MO2 and the prefix stay on one drive and nothing is written into Steam's folders."""
+    return Path(install_dir) / "prefix" / "pfx"
 
 
-def is_valid_steam_proton_prefix(path):
-    """Best-effort validation for a Steam-style Proton prefix location.
+def legacy_prefix_dirs():
+    """Where zona used to keep that prefix (a made-up appid in Steam's folder): <Steam root>/compatdata/999999."""
+    return [Path(root).expanduser() / "compatdata" / "999999" for root in STEAM_ROOTS]
 
-    Accept paths that end in /compatdata/<appid>/pfx and reject obviously wrong values.
-    """
-    candidate = expand_var_and_user(path)
-    if candidate is None:
+
+def directory_size(path):
+    """Total size in bytes of the files under `path` (symlinks not followed)."""
+    total = 0
+    for folder, _, files in os.walk(path):
+        for name in files:
+            try:
+                total += os.lstat(os.path.join(folder, name)).st_size
+            except OSError:
+                pass
+    return total
+
+
+def same_filesystem(a, b):
+    """True if `a` and `b` (or b's nearest existing parent) are on the same filesystem,
+    so moving between them is an instant rename instead of a copy."""
+    b = Path(b)
+    while not b.exists() and b != b.parent:
+        b = b.parent
+    try:
+        return os.stat(a).st_dev == os.stat(b).st_dev
+    except OSError:
         return False
-    candidate = candidate.resolve()
-    if candidate.name != "pfx":
+
+
+def set_ini_value(ini, section, key, value):
+    """Set key=value in [section] of an ini file, adding the key (or the section) if missing.
+    The file is backed up first; line endings are preserved. Returns True on success."""
+    ini = Path(ini)
+    if not ini.is_file():
+        logger.error(f"- ['{ini}' not found: run 'zona install' first]")
         return False
-    return "compatdata" in candidate.parts and candidate.parent.name.isdigit()
+    if not backup_file(ini):
+        return False
+    try:
+        with open(ini, encoding="utf-8", newline="") as f:
+            text = f.read()
+        eol = "\r\n" if "\r\n" in text else "\n"
+        header = re.search(rf"^\[{re.escape(section)}\][^\r\n]*", text, re.M)  # ends before the line ending
+        if header is None:  # no section yet: add one at the end
+            text = text.rstrip("\r\n") + f"{eol}{eol}[{section}]{eol}{key}={value}{eol}"
+        else:
+            following = re.search(r"^\[", text[header.end():], re.M)
+            end = header.end() + following.start() if following else len(text)
+            body = text[header.end():end]
+            pattern = rf"^{re.escape(key)}=[^\r\n]*"
+            if re.search(pattern, body, re.M):
+                body = re.sub(pattern, lambda _: f"{key}={value}", body, count=1, flags=re.M)
+            else:
+                body = f"{eol}{key}={value}" + body
+            text = text[:header.end()] + body + text[end:]
+        with open(ini, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+    except OSError as error:
+        logger.error(f"- [Could not update '{ini}': {error}]")
+        return False
+    return True
+
+
+MOVE_CHUNK = 8 * 1024**2  # bytes copied between progress updates
+
+
+def move_directory(source, dest, total=None):
+    """Move the folder `source` to `dest` (which must not exist yet).
+    On the same filesystem this is an instant rename. Across filesystems every file is copied,
+    showing the same progress line as the downloads, then `source` is removed; if the copy fails,
+    `source` is left untouched. `total` (bytes) saves measuring it again. Raises OSError on failure."""
+    source, dest = Path(source), Path(dest)
+    if same_filesystem(source, dest):
+        shutil.move(str(source), str(dest))
+        return
+    name = f"moving {source.name}"
+    with progress.tracker() as p:
+        p.start(name, total if total is not None else directory_size(source))
+
+        def copy_file(src, dst, *, follow_symlinks=True):
+            with open(src, "rb") as fin, open(dst, "wb") as fout:
+                while chunk := fin.read(MOVE_CHUNK):
+                    fout.write(chunk)
+                    p.advance(name, len(chunk))
+            shutil.copystat(src, dst)
+            return dst
+
+        shutil.move(str(source), str(dest), copy_function=copy_file)
+        p.finish(name)
 
 
 def resolve_paths(toml_config, install_dir=None, archives_dir=None, runners_dir=None, proton_prefix=None, runner=None):
     """Directories from config.toml, with CLI values taking priority.
 
-    If the default config omits the runner/prefix, we resolve a Steam-compatible default at runtime.
-    This keeps the defaults flexible without hardcoding those locations into TOML.
+    Without -p the prefix lives inside the install (see default_prefix_dir); Steam mode replaces it
+    later with the shortcut's prefix. The runners dir defaults to Steam's compatibilitytools.d.
     """
     paths = {
         key: expand_var_and_user(value)
@@ -444,12 +503,8 @@ def resolve_paths(toml_config, install_dir=None, archives_dir=None, runners_dir=
         paths["wine_prefix_dir"] = expand_var_and_user(proton_prefix)
         if paths["wine_prefix_dir"] is not None:
             paths["wine_prefix_dir"] = paths["wine_prefix_dir"].resolve()
-            if not is_valid_steam_proton_prefix(paths["wine_prefix_dir"]):
-                logger.warning(
-                    "- [Custom Proton prefix does not look like a Steam compatdata/<appid>/pfx folder; continuing anyway]"
-                )
     elif "wine_prefix_dir" not in paths or paths["wine_prefix_dir"] is None:
-        paths["wine_prefix_dir"] = steam_default_prefix_dir()
+        paths["wine_prefix_dir"] = default_prefix_dir(paths["install_dir"])
     else:
         paths["wine_prefix_dir"] = paths["wine_prefix_dir"].resolve()
 

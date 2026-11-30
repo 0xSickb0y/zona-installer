@@ -10,7 +10,7 @@ from zona.setup import hash_verification, path_ops, runner
 TOML_CONFIG = config.read_toml_configs()
 ARTIFACTS = TOML_CONFIG["artifacts"]
 GAME_EXE = "bin/AnomalyDX11.exe"  # TMP: for demo purposes
-PROFILE_NAME = "Default" # TODO: change based on hardware detection
+PROFILE_NAME = "Default"  # MO2's own profile: the last resort (TODO: pick one by hardware detection)
 TEMPLATES_DIR = Path(__file__).parent.parent / "templates"
 
 
@@ -51,11 +51,8 @@ def run(paths, modpack_source):
 
         exes_artifact = selected_exes_variant(paths)
         variant = exes_artifact["variant"]
-        exes_target = dest / "db" / "mods" / "00_modded_exes_gamedata.db0"
-        # both variants install the same files: the marker tells which one is there now
-        exes_marker = dest / "db" / "mods" / ".zona_modded_exes"
-        installed_variant = exes_marker.read_text().strip() if exes_marker.is_file() else None
-        if exes_target.exists() and installed_variant == variant:
+        exes_marker = dest / EXES_MARKER
+        if exes_installed(dest, variant):
             logger.info(f"- [Modded exes ({variant}) already installed in '{dest / 'bin'}', skipping extraction]")
         else:
             path_ops.backup_original_bin(dest)
@@ -96,12 +93,20 @@ def run(paths, modpack_source):
 
         print()
         logger.info("- [Writing ModOrganizer2 .INI Files]")
-        profile_name = default_profile_name(mo2_dir)
+        choice = paths.get("mo2_profile")
+        profile_name = profile_for_choice(choice) if choice else default_profile_name(mo2_dir)
+        if choice and not (profiles_dir / profile_name).is_dir():
+            logger.error(f"- [Profile '{profile_name}' is not installed in '{profiles_dir}', aborting]")
+            raise SystemExit(1)
         if mo2_ini_files_present(mo2_dir) and not confirm_rewrite_ini(mo2_dir):
             logger.info(f"- [Keeping the existing MO2 INI files in '{mo2_dir}']")
+            if choice and not select_mo2_profile(mo2_dir, choice):  # the kept ini still gets the chosen profile
+                raise SystemExit(1)
         elif not write_mo2_configs(mo2_dir, dest, profile_name):
             logger.error("- [Could not write the Mod Organizer 2 config files, aborting]")
             raise SystemExit(1)
+        else:
+            logger.info(f"- [MO2 profile: {profile_name}]")
 
         completed = True
     finally:
@@ -114,6 +119,42 @@ def run(paths, modpack_source):
 
 
 # TODO: move to proper module
+# Both exes builds install the same files: this marker records which one is there now
+EXES_FILE = Path("db") / "mods" / "00_modded_exes_gamedata.db0"
+EXES_MARKER = Path("db") / "mods" / ".zona_modded_exes"
+
+
+def exes_installed(anomaly_dir, variant):
+    """True if the modded exes build `variant` is the one installed in anomaly_dir."""
+    marker = Path(anomaly_dir) / EXES_MARKER
+    return ((Path(anomaly_dir) / EXES_FILE).exists() and marker.is_file()
+            and marker.read_text().strip() == variant)
+
+
+def needed_artifacts(paths, artifacts, modpack_source):
+    """The artifacts `run` will extract into this install: every component that isn't installed
+    yet, plus the chosen HUD (always re-extracted). Uses the same checks as `run`, so a re-run
+    on an existing install only needs (and only verifies) these archives."""
+    anomaly = next(a for a in ARTIFACTS if a["id"] == "anomaly")
+    mo2 = next(a for a in ARTIFACTS if a["id"] == "mo2")
+    anomaly_dir = Path(anomaly["dest"].format(**paths))
+    mo2_dir = Path(mo2["dest"].format(**paths))
+    exes = selected_exes_variant(paths)
+
+    ids = [selected_hud_variant(paths)["id"]]
+    if not anomaly_installed(anomaly_dir, anomaly["check_file"], anomaly["check_md5"]):
+        ids.append("anomaly")
+    if not exes_installed(anomaly_dir, exes["variant"]):
+        ids.append(exes["id"])
+    if not mo2_installed(mo2_dir):
+        ids.append("mo2")
+    if not profiles_installed(mo2_dir / "profiles"):
+        ids.append("profiles")
+    if not modpack_installed(mo2_dir):
+        ids.append(modpack_source)
+    return [a for a in artifacts if a["id"] in ids]
+
+
 def selected_exes_variant(paths):
     """Return the chosen exes artifact (--modded-exes, else config.toml's default)."""
     chosen = paths.get("exes") or TOML_CONFIG["choices"]["exes"]["default"]
@@ -183,6 +224,11 @@ def apply_hud_profile(profiles_dir, variant):
         logger.warning(f"- [Profile '{profile}' not found, skipping the HUD mod changes]")
         return True
     logger.info(f"- [{'Enabling' if enable else 'Disabling'} {len(names)} mod(s) in '{profile}' for the {variant} HUD]")
+    priorities = modlist.mod_priorities(profile_dir)
+    for name in sorted(names, key=lambda n: priorities.get(n, -1)):
+        if name in priorities:  # a missing one is reported by set_mods_enabled
+            print(f"{'':3}{priorities[name]} {name}")
+    print()
     return modlist.set_mods_enabled(profile_dir, names, enabled=enable)
 
 
@@ -233,14 +279,34 @@ def clear_shader_cache(game_dir):
 
 
 # TODO: move to proper module
+def profile_for_choice(choice):
+    """The MO2 profile folder name for a --mo2-profile choice (potato, sss21, sss23.5)."""
+    return TOML_CONFIG["choices"]["profile"]["options"][choice]
+
+
 def default_profile_name(mo2_dir):
-    """Return the installed MO2 profile to use, or the default fallback."""
-    profiles_dir = mo2_dir / "profiles"
-    if profiles_dir.exists():
-        dirs = sorted(p.name for p in profiles_dir.iterdir() if p.is_dir())
-        if dirs:
-            return dirs[0]
-    return PROFILE_NAME
+    """The profile MO2 should open on when no --mo2-profile is given: config.toml's default
+    (SSS23.5) if it is installed, else the first ZONA profile, else MO2's own 'Default'."""
+    profiles_dir = Path(mo2_dir) / "profiles"
+    wanted = profile_for_choice(TOML_CONFIG["choices"]["profile"]["default"])
+    dirs = sorted(p.name for p in profiles_dir.iterdir() if p.is_dir()) if profiles_dir.is_dir() else []
+    if wanted in dirs:
+        return wanted
+    logger.warning(f"- [Profile '{wanted}' not found in '{profiles_dir}', using another one]")
+    return next((d for d in dirs if d != PROFILE_NAME), PROFILE_NAME)
+
+
+def select_mo2_profile(mo2_dir, choice):
+    """--mo2-profile: make MO2 open on that profile (selected_profile in ModOrganizer.ini).
+    Returns True on success."""
+    name = profile_for_choice(choice)
+    if not (Path(mo2_dir) / "profiles" / name).is_dir():
+        logger.error(f"- [Profile '{name}' is not installed in '{Path(mo2_dir) / 'profiles'}']")
+        return False
+    if not path_ops.set_ini_value(Path(mo2_dir) / "ModOrganizer.ini", "General", "selected_profile", f"@ByteArray({name})"):
+        return False
+    logger.info(f"- [MO2 profile: {name}]")
+    return True
 
 
 # TODO: move to proper module
@@ -294,6 +360,35 @@ def anomaly_runtime_files_present(anomaly_dir):
     """True if the first-run Anomaly runtime markers exist in the Anomaly folder."""
     anomaly_dir = Path(anomaly_dir)
     return (anomaly_dir / "appdata" / "user.ltx").exists() or (anomaly_dir / "logs").exists()
+
+
+def retarget_mo2_paths(mo2_dir, old_root, new_root):
+    """After the install folder moved: replace its old location with the new one in MO2's .ini files.
+    MO2 stores absolute Z: paths as Z:/a/b, Z:\\a\\b and, in @ByteArray values, Z:\\\\a\\\\b.
+    Each changed file is backed up first. Returns True on success."""
+    old, new = "Z:" + str(Path(old_root)), "Z:" + str(Path(new_root))
+    forms = [(old, new)] + [(old.replace("/", sep), new.replace("/", sep)) for sep in ("\\\\", "\\")]
+    for name in ("ModOrganizer.ini", "nxmhandler.ini"):
+        ini = Path(mo2_dir) / name
+        if not ini.is_file():
+            continue
+        try:
+            with open(ini, encoding="utf-8", newline="") as f:
+                text = f.read()
+            updated = text
+            for before, after in forms:
+                updated = updated.replace(before, after)
+            if updated == text:
+                continue
+            if not path_ops.backup_file(ini):
+                return False
+            with open(ini, "w", encoding="utf-8", newline="") as f:
+                f.write(updated)
+        except OSError as error:
+            logger.error(f"- [Could not update the paths in '{ini}': {error}]")
+            return False
+        logger.info(f"- [Updated the install paths in '{ini}']")
+    return True
 
 
 # TODO: move to proper module
