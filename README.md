@@ -4,9 +4,10 @@
 
 Linux installer for the **ZONA** modpack for S.T.A.L.K.E.R.: Anomaly
 
-### **[Website](https://stalker-zona.com/) · [Discord](https://discord.gg/zona)**
-
+### <img src="zona/assets/readme/zona-icon.png" height="22" alt=""> **[Website](https://stalker-zona.com/)** · <img src="zona/assets/readme/discord-icon.svg" height="22" alt=""> **[Discord](https://discord.gg/zona)**
 ![alt text](zona/assets/readme-banner.png)
+
+![ZONA version](https://img.shields.io/badge/zona-v1.38-f5dd42?style=flat-square) ![Anomaly version](https://img.shields.io/badge/anomaly-v1.5.3-ffc72b?style=flat-square) ![Installer version](https://img.shields.io/badge/installer-v0.1.0-d98e04?style=flat-square) ![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=%23FFFFFF) [![Status](https://img.shields.io/badge/status-work%20in%20progress-orange?style=flat-square)](https://github.com/0xSickb0y/zona-installer/tree/dev) ![Platform](https://img.shields.io/badge/platform-linux-FCC624?style=flat-square&logo=linux&logoColor=%23000000) [![License](https://img.shields.io/badge/license-CC0%201.0-ffc72b?style=flat-square)](LICENSE)
 
 > This is an ongoing reimplementation of the existing
 > [johnmnorman/zona-installer](https://github.com/johnmnorman/zona-installer)
@@ -246,6 +247,7 @@ zona/
     ├── keybinds/             # keybind pictures
     ├── mo2/stylesheet/       # S.T.A.L.K.E.R. MO2 theme
     ├── steam/                # Steam library artwork and icon
+    ├── readme/               # README icons (ZONA favicon, Discord logo)
     └── readme-banner.png     # README header image
 ```
 
