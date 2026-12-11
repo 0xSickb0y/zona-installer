@@ -2,11 +2,12 @@
 
 # zona-installer
 
-Linux installer for the **ZONA** modpack for S.T.A.L.K.E.R.: Anomaly, written in Python.
+Linux installer for the **ZONA** modpack for S.T.A.L.K.E.R.: Anomaly
 
-### **[Website](https://stalker-zona.com/) · [Discord](https://discord.gg/zona)**
-
+### <img src="zona/assets/readme/zona-icon.png" height="22" alt=""> **[Website](https://stalker-zona.com/)** · <img src="zona/assets/readme/discord-icon.svg" height="22" alt=""> **[Discord](https://discord.gg/zona)**
 ![alt text](zona/assets/readme-banner.png)
+
+![ZONA version](https://img.shields.io/badge/zona-v1.38-f5dd42?style=flat-square) ![Anomaly version](https://img.shields.io/badge/anomaly-v1.5.3-ffc72b?style=flat-square) ![Installer version](https://img.shields.io/badge/installer-v0.1.0-d98e04?style=flat-square) ![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=%23FFFFFF) [![Status](https://img.shields.io/badge/status-work%20in%20progress-orange?style=flat-square)](https://github.com/0xSickb0y/zona-installer/tree/dev) ![Platform](https://img.shields.io/badge/platform-linux-FCC624?style=flat-square&logo=linux&logoColor=%23000000) [![License](https://img.shields.io/badge/license-CC0%201.0-ffc72b?style=flat-square)](LICENSE)
 
 > This is an ongoing reimplementation of the existing
 > [johnmnorman/zona-installer](https://github.com/johnmnorman/zona-installer)
@@ -21,7 +22,7 @@ Linux installer for the **ZONA** modpack for S.T.A.L.K.E.R.: Anomaly, written in
   offers to install it with your package manager (apt, pacman, dnf or zypper):
   - `7z` (7zip / p7zip) to extract the archives
   - `aria2c` to download Anomaly from its magnet link
-  - `winetricks` and `protontricks` to install the prefix components
+  - `winetricks` to install the prefix components (run with Proton's own Wine)
 - **Steam** (currently a hard requirement). GE-Proton runs through Steam's
   runtime and compatdata layout, so Steam must be installed even if you don't
   use the Steam integration. Support for [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher)
@@ -87,7 +88,7 @@ To work on the installer itself, use `pip install -e .` instead, so `zona` runs 
 | `zona setup`    | working     | Download/verify the archives, create the directories, set up GE-Proton and the prefix |
 | `zona install`  | working     | Run `setup`, then extract Anomaly, the modded exes, HUD, MO2, profiles and the modpack, and write the MO2 INIs |
 | `zona mo2`      | working     | Launch Mod Organizer 2 through Proton                                    |
-| `zona steam`    | working     | Add MO2 to the Steam library as a non-Steam game (forced to GE-Proton)      |
+| `zona steam`    | working     | Add MO2 to the Steam library as a non-Steam game (forced to the chosen Proton) |
 | `zona stylesheet` | working   | Install and activate the S.T.A.L.K.E.R. theme in an existing MO2           |
 | `zona keybinds` | working     | Open the ZONA keybind pictures in the default image viewer                  |
 | `zona delete`   | planned     | Remove the installed files and directories                                  |
@@ -96,16 +97,17 @@ To work on the installer itself, use `pip install -e .` instead, so `zona` runs 
 
 | Flag                       | Commands                              | Description                                         |
 |----------------------------|---------------------------------------|-----------------------------------------------------|
-| `-b`, `--no-banner`        | all (before the command)              | Hide the startup banner                             |
-| `-i`, `--install-dir DIR`  | setup, install, delete, mo2, steam, stylesheet | Where ZONA is installed (default `~/Games/ZONA`)    |
+| `-b`, `--no-banner`        | all (before or after the command)     | Hide the startup banner                             |
+| `-i`, `--install-dir DIR`  | setup, install, delete, mo2, steam, stylesheet | Where ZONA is installed (default `~/Games/S.T.A.L.K.E.R. ZONA`)|
 | `-a`, `--archives-dir DIR` | download, setup, install, delete      | Where archives are stored (default `~/Games/.zona_archives`) |
 | `-s`, `--steam-runners DIR`| setup, install, delete, mo2, steam    | Where GE-Proton is looked up / stored (default: Steam's `compatibilitytools.d`) |
 | `-r`, `--runner DIR`       | setup, install, delete, mo2, steam    | Use this Proton instead of GE-Proton, e.g. `~/.steam/steam/steamapps/common/Proton - Experimental` |
-| `-p`, `--proton-prefix DIR`| setup, install, delete, mo2           | Proton prefix to use (default: `<steam>/compatdata/999999/pfx`; not with `--steam`) |
+| `-p`, `--proton-prefix DIR`| setup, install, delete, mo2           | Proton prefix to use (default: `<install dir>/prefix/pfx`; not with `--steam`) |
 | `--steam`                  | install                               | Also add MO2 to the Steam library                   |
-| `--mo2-stylesheet`         | install                               | Also install and activate the S.T.A.L.K.E.R. MO2 theme |
-| `--clean-hud`              | install                               | Install the clean HUD (default)                     |
-| `--bhs-hud`                | install                               | Install the BHS HUD; disables the Medik health monitor mods in the SSS23.5 profile |
+| `--mo2-stylesheet`         | install, mo2                                    | Also install and activate the S.T.A.L.K.E.R. MO2 theme |
+| `--mo2-profile {POTATO,SSS21,SSS23.5}` | install, mo2 | MO2 profile to open on (default `SSS23.5`): `ZONA V1.38 (Potato)`, `ZONA V1.38 SSS21 (Basic Graphics)` or `ZONA V1.38 SSS23.5 (High Graphics)` |
+| `--clean-hud`              | install, mo2                                    | Install the clean HUD (default)                     |
+| `--bhs-hud`                | install, mo2                                    | Install the BHS HUD; disables the Medik health monitor mods in the SSS23.5 profile |
 | `-e`, `--modded-exes {regular,mt}` | install                      | Which modded exes to install (default `regular`); see below |
 
 ### HUD
@@ -118,7 +120,8 @@ zona install --bhs-hud    # BHS HUD
 ```
 
 > **Note**
-> - The clean HUD is meant for the `ZONA V1.38 SSS23.5 (High Graphics)` profile; select that profile in MO2.
+> - The clean HUD only works with the `ZONA V1.38 SSS23.5 (High Graphics)` profile (the default). zona refuses
+>   `--clean-hud` together with `--mo2-profile POTATO` or `SSS21`; pick `--bhs-hud` for those profiles.
 > - `--bhs-hud` also **disables** two mods in the SSS23.5 profile:
 >   `New v1.38 Medik Health Monitor by sulikz Jeremussy Adapted by Drako` (priority 344) and
 >   `New v1.38 Medik Health Monitor Presetting` (priority 357). Other profiles are not touched.
@@ -145,20 +148,29 @@ zona install --modded-exes mt      # MT (multithreaded test) build
 
 ### Steam integration
 
-`zona install --steam` (or `zona steam` after an install) adds Mod Organizer 2 to
-Steam as a non-Steam game, forces GE-Proton as its compatibility tool and uses the
-prefix Steam assigns to that shortcut. A few things to know:
+`zona install --steam` (or `zona steam` after any install) adds Mod Organizer 2 to
+Steam as a non-Steam game and forces the chosen Proton as its compatibility tool. A few things to know:
 
 - Steam must be **closed**, otherwise it overwrites the library changes when it exits.
 - If Steam is detected, `zona install` asks whether to set up the integration.
+- A Steam install lives where Steam games do, in a Steam library:
+  - the game (Anomaly and MO2) in `<library>/steamapps/common/S.T.A.L.K.E.R. ZONA`
+    (the main library unless you pass `-i`; with `-i`, the folder must be inside a Steam library);
+  - its prefix in `<library>/steamapps/compatdata/<appid>`. Steam itself only looks in the main
+    library's `compatdata`, so when the library is on another drive zona puts a symlink there
+    pointing to the real prefix.
 - `-p` can't be combined with `--steam`, since Steam decides the prefix.
-- With `--steam` and `-i`, the install directory must be inside a Steam library.
-- The prefix is stored in **the same Steam library as the install**
-  (`<library>/steamapps/compatdata/<appid>`). Steam itself only looks in the main install's
-  `compatdata`, so when the library is on another drive zona puts a symlink there pointing to the real
-  prefix. A prefix left from an older install in the main location is moved over, not rebuilt.
-- Removing ZONA from the Steam library makes Steam delete its prefix. Re-run
-  `zona install --steam` to rebuild it (the game files are kept and not extracted again).
+- Without the Steam integration the prefix stays inside the install, at `<install dir>/prefix/pfx`.
+- **`zona steam` on such a normal install moves it into a Steam library**: the game to `common/` and its
+  prefix to `compatdata/`. zona asks which library when there are several (one on the same drive moves
+  instantly), checks the free space before copying to another drive, asks before moving, and updates the
+  paths in MO2's `.ini` files. Nothing is rebuilt or extracted again.
+- `zona steam` without `-i` looks for the install in every Steam library's `common/S.T.A.L.K.E.R. ZONA`,
+  then in the default install folder.
+- A prefix from an older zona version (in the main `compatdata` or `compatdata/999999`) is moved, not rebuilt.
+- Removing ZONA from the Steam library keeps both the game files and its prefix (Steam doesn't delete a
+  non-Steam game's `compatdata`). Run `zona steam` to add it back: the same prefix is used again. If the
+  prefix itself was deleted, `zona install --steam` (with the same `-i`) rebuilds it; nothing is extracted again.
 
 ### Example
 
@@ -235,6 +247,7 @@ zona/
     ├── keybinds/             # keybind pictures
     ├── mo2/stylesheet/       # S.T.A.L.K.E.R. MO2 theme
     ├── steam/                # Steam library artwork and icon
+    ├── readme/               # README icons (ZONA favicon, Discord logo)
     └── readme-banner.png     # README header image
 ```
 
@@ -244,7 +257,7 @@ zona/
 - [x] Download archives and Anomaly (HTTP, GitHub releases, magnet)
 - [x] md5 / sha512 verification
 - [x] Extract archives
-- [x] GE-Proton and prefix setup (winetricks / protontricks)
+- [x] GE-Proton and prefix setup (winetricks)
 - [x] Mod Organizer 2 configuration and launch
 - [x] Steam integration
 - [ ] umu-launcher support (drop the Steam requirement)
