@@ -63,6 +63,7 @@ zona --help
 
 To work on the installer itself, use `pip install -e .` instead, so `zona` runs your edited files directly.
 
+> [!TIP]
 > ⚠️ **Already have the archives?** You don't have to torrent or re-download anything. Drop the files into the
 > archives folder (`~/Games/.zona_archives` by default, or the folder you pass with `-a`) and run `zona install`
 > as usual. zona checks what is already there, verifies each file's MD5 and only downloads what is missing or
@@ -119,7 +120,7 @@ zona install              # clean HUD
 zona install --bhs-hud    # BHS HUD
 ```
 
-> **Note**
+> [!NOTE]
 > - The clean HUD only works with the `ZONA V1.38 SSS23.5 (High Graphics)` profile (the default). zona refuses
 >   `--clean-hud` together with `--mo2-profile POTATO` or `SSS21`; pick `--bhs-hud` for those profiles.
 > - `--bhs-hud` also **disables** two mods in the SSS23.5 profile:
@@ -139,7 +140,7 @@ zona install                       # regular modded exes
 zona install --modded-exes mt      # MT (multithreaded test) build
 ```
 
-> **Note**
+> [!NOTE]
 > - Only the chosen build is downloaded and installed.
 > - The MT build is a test build of the modded exes; use `regular` if you run into problems.
 > - You can switch later: re-run `zona install` with the other value. zona remembers which build is installed
