@@ -1,6 +1,6 @@
 [project]
 name = "S.T.A.L.K.E.R. ZONA"
-version = "1.38"
+# the modpack version lives in zona/version
 
 
 [defaults]

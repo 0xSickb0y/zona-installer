@@ -1,6 +1,10 @@
 import argparse
 import tomllib
 from pathlib import Path
+from importlib import metadata
+
+
+VERSION_FILE = Path(__file__).parent.parent / "version"  # the ZONA modpack version, e.g. "1.38"
 
 
 def read_toml_configs():
@@ -28,12 +32,36 @@ def resolve_alternatives(artifacts, archives_dir):
 
 
 def get_project_version():
-    return read_toml_configs()["project"]["version"] 
+    """The ZONA modpack version this installer targets, from zona/version (e.g. '1.38')."""
+    try:
+        return VERSION_FILE.read_text(encoding="utf-8").strip() or "unknown"
+    except OSError:
+        return "unknown"
+
+
+def get_installer_version():
+    """The installer's own version: the installed 'zona' package's, i.e. pyproject.toml's."""
+    try:
+        return metadata.version("zona")
+    except metadata.PackageNotFoundError:  # running from a checkout that was never pip-installed
+        return "unknown"
+
+
+class VersionAction(argparse.Action):
+    """--version: print the installer and modpack versions on two lines, then exit.
+    (argparse's own "version" action re-wraps the text into one line.)"""
+    def __init__(self, option_strings, dest=argparse.SUPPRESS, default=argparse.SUPPRESS, help=None):
+        super().__init__(option_strings, dest=dest, default=default, nargs=0, help=help)
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        print(f"zona installer {get_installer_version()}")
+        print(f"S.T.A.L.K.E.R. ZONA modpack {get_project_version()}")
+        parser.exit()
 
 
 def cli_arguments():
     parser = argparse.ArgumentParser(prog="zona")
-    parser.add_argument("--version", action="version", version=get_project_version())
+    parser.add_argument("--version", action=VersionAction, help="Show the installer and ZONA modpack versions and exit")
     parser.add_argument(
         "-b",
         "--no-banner",

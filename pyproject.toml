@@ -17,6 +17,7 @@ include = ["zona*"]
 [tool.setuptools.package-data]
 zona = [
     "config.toml",
+    "version",
     "templates/*.ini",
     "assets/**/*",
 ]
