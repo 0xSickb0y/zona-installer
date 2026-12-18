@@ -166,7 +166,7 @@ zona run -e "AnomalyDX12"                                 # another executable, 
 zona run --profile "ZONA V1.38 SSS21 (Basic Graphics)"    # another profile, by its full name
 ```
 
-> **Note**
+> [!NOTE]
 > - MO2 still runs, without its window: it is what puts ZONA's mods into the game folder (through its
 >   virtual file system), so the game can't be started without it. `zona run` launches it the same way as
 >   MO2's own desktop shortcuts (`ModOrganizer.exe "moshortcut://:<executable>"`); MO2 exits with the game.
