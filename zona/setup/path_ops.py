@@ -26,6 +26,14 @@ STEAM_RUNNER_DIRS = (
     f"{FLATPAK_STEAM_APP_DIR}/data/Steam/compatibilitytools.d",          # Flatpak (older layout)
 )
 
+# System-wide compatibility tools, installed by the distro's package manager (e.g. CachyOS's
+# proton-cachyos). Native Steam scans these too, so tools found here need no link. Only searched,
+# never written to: downloads keep going to STEAM_RUNNER_DIRS / the runners folder.
+SYSTEM_RUNNER_DIRS = (
+    "/usr/share/steam/compatibilitytools.d",
+    "/usr/local/share/steam/compatibilitytools.d",
+)
+
 PROTECTED_STEAM_ROOTS = {
     Path("~/.steam/root").expanduser().resolve(),
     Path("~/.steam/steam/compatdata").expanduser().resolve(),
@@ -263,10 +271,24 @@ def link_directory(link, target):
     return True
 
 
+def system_runner_dirs():
+    """System-wide compatibility tool folders: the distro ones plus any listed in
+    $STEAM_EXTRA_COMPAT_TOOLS_PATHS (colon-separated, the same variable Steam reads)."""
+    extra = os.environ.get("STEAM_EXTRA_COMPAT_TOOLS_PATHS", "")
+    return [Path(d).expanduser() for d in (*SYSTEM_RUNNER_DIRS, *extra.split(":")) if d]
+
+
+def is_system_proton(proton):
+    """True if this 'proton' script lives in a system-wide compatibility tool folder."""
+    resolved = Path(proton).resolve()
+    return any(resolved.is_relative_to(d.resolve()) for d in system_runner_dirs())
+
+
 def runner_dirs(runners_dir):
-    """Folders that may hold GE-Proton: Steam's (only if Steam is installed), then ours."""
+    """Folders that may hold Proton: Steam's (only if Steam is installed), the system-wide
+    ones (distro packages such as proton-cachyos), then ours."""
     STEAM_ROOTS = [Path(d).expanduser() for d in STEAM_RUNNER_DIRS] if steam_installed() else []
-    return STEAM_ROOTS + [Path(runners_dir)]
+    return STEAM_ROOTS + system_runner_dirs() + [Path(runners_dir)]
 
 
 def steam_libraries():

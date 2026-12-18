@@ -166,10 +166,15 @@ def get_proton(paths):
 def choose_runner(runners):
     """Ask which Proton to use. Returns its index in `runners`."""
     steam_protons = set(path_ops.find_steam_protons())
-    labels = [
-        f"{proton.parent.name}  (installed by Steam)" if proton in steam_protons else proton.parent.name
-        for proton in runners
-    ]
+
+    def label(proton):
+        if proton in steam_protons:
+            return f"{proton.parent.name}  (installed by Steam)"
+        if path_ops.is_system_proton(proton):
+            return f"{proton.parent.name}  (system package)"
+        return proton.parent.name
+
+    labels = [label(proton) for proton in runners]
     return utils.choose("runners", labels, default=0)
 
 

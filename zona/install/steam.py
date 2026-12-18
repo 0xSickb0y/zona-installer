@@ -182,9 +182,12 @@ def add_to_library(paths):
             return False
 
     # Steam only offers tools that live in its compatibilitytools.d
-    # (Steam's own Protons in steamapps/common are always offered, they need no link.)
+    # (Steam's own Protons in steamapps/common are always offered, they need no link. Neither do
+    # system-wide tools like proton-cachyos for native Steam, which scans those folders itself;
+    # Flatpak Steam can't see them, so they get linked there.)
     tools_dir = root / "compatibilitytools.d"
-    if not steam_proton and not proton.resolve().is_relative_to(tools_dir.resolve()):
+    native_system_proton = path_ops.is_system_proton(proton) and not path_ops.is_flatpak_steam(root)
+    if not steam_proton and not native_system_proton and not proton.resolve().is_relative_to(tools_dir.resolve()):
         if not path_ops.link_directory(tools_dir / proton.parent.name, proton.parent):
             return False
 
