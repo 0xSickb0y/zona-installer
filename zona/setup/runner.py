@@ -315,8 +315,10 @@ def install_components(WINE_PREFIX_DIR, WINE_COMPONENTS, paths):
 DETACH_CHECK_SECONDS = 3  # a detached launch that dies this fast is reported as a failure
 
 
-def run_exe(exe_path, working_dir, WINE_PREFIX_DIR, paths, suppress_output=False, detach=False):
+def run_exe(exe_path, working_dir, WINE_PREFIX_DIR, paths, suppress_output=False, detach=False, args=()):
     """Run a Windows executable through Proton with the app folder as cwd.
+
+    `args` are passed to the executable (e.g. MO2's "moshortcut://:<executable>").
 
     `suppress_output` quiets Proton stdout/stderr when the caller doesn't want the runtime
     noise; `--verbose` can be added later without changing the function signature.
@@ -331,7 +333,7 @@ def run_exe(exe_path, working_dir, WINE_PREFIX_DIR, paths, suppress_output=False
 
     exe_path = Path(exe_path)
     working_dir = Path(working_dir)
-    command = [str(proton), "run", str(exe_path)]
+    command = [str(proton), "run", str(exe_path), *args]
     env = proton_env(WINE_PREFIX_DIR, STEAM_ROOT=path_ops.find_steam_root() or Path(paths["runners_dir"]).parent, dll_overrides=True)
 
     logger.info(f"- [Launching via {proton.parent.name}: {exe_path.name}]")

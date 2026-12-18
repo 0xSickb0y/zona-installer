@@ -187,6 +187,30 @@ def cli_arguments():
         help="Install and activate the S.T.A.L.K.E.R. theme before launching Mod Organizer 2",
     )
 
+    run_command = sub.add_parser(
+        "run",
+        parents=[mo2_parser],
+        help="Start the game directly, without opening Mod Organizer 2's window",
+        description="Start a Mod Organizer 2 executable (the game) straight away. MO2 still runs in the "
+                    "background without a window: it is what applies ZONA's mods.",
+    )
+    run_command.add_argument(
+        "-e", "--exe",
+        dest="executable",
+        metavar="TITLE",
+        help="MO2 executable to start, as named in MO2 (default: 'Anomaly (DX11-AVX)')",
+    )
+    run_command.add_argument(
+        "--profile",
+        metavar="NAME",
+        help="MO2 profile to use (default: the last one used in MO2)",
+    )
+    run_command.add_argument(
+        "--vanilla",
+        action="store_true",
+        help="Bypass Mod Organizer 2 and start plain Anomaly WITHOUT any ZONA mods (for testing)",
+    )
+
     sub.add_parser(
         "steam",
         parents=[mo2_parser],

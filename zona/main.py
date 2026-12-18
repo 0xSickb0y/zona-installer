@@ -3,6 +3,7 @@ import sys
 import shutil
 from pathlib import Path
 from zona import mo2
+from zona import run
 from zona import keybinds
 from zona.mo2 import stylesheet
 from zona import setup
@@ -14,7 +15,7 @@ from zona.core import config, utils, banner, progress
 from zona.core.log import logger, setup_logging
 
 
-WINE_COMMANDS = {"setup", "install", "mo2"}  # commands that run Proton's Wine
+WINE_COMMANDS = {"setup", "install", "mo2", "run"}  # commands that run Proton's Wine
 
 
 def main():
@@ -100,6 +101,11 @@ def main():
             raise SystemExit(1)
         mo2.run(paths)  # also applies --mo2-profile, once the install is known to be there
 
+    if args.command == "run":
+        logger.info("- [Starting ZONA]\n")
+        if not args.proton_prefix and not use_existing_steam_prefix(paths):
+            raise SystemExit(1)
+        run.run(paths, executable=args.executable, profile=args.profile, vanilla=args.vanilla)
 
     if args.command == "steam":
         logger.info("- [Adding Mod Organizer 2 to the Steam library]\n")
