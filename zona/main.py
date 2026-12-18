@@ -89,7 +89,17 @@ def main():
         logger.info("- [Running ZONA Mod Organizer 2]\n")
         if not check_hud_profile(args, paths):
             raise SystemExit(1)
-        if not args.proton_prefix and not use_existing_steam_prefix(paths):
+        if args.steam:  # point the Steam entry back at MO2's window first (Steam must be closed)
+            if steam.steam_running():
+                logger.error("- [Steam is running: close it first, it would overwrite the library changes]")
+                raise SystemExit(1)
+            if not use_steam_install_dir(args, paths) or not use_steam_prefix(args, paths):
+                logger.error("- [Could not set up the Steam prefix, aborting]")
+                raise SystemExit(1)
+            if not steam.add_to_library(paths):
+                logger.error("- [Failed to update the Steam library entry]")
+                raise SystemExit(1)
+        elif not args.proton_prefix and not use_existing_steam_prefix(paths):
             raise SystemExit(1)
         if not args.proton_prefix and not adopt_legacy_prefix(paths):
             raise SystemExit(1)
@@ -105,6 +115,8 @@ def main():
         logger.info("- [Starting ZONA]\n")
         if not args.proton_prefix and not use_existing_steam_prefix(paths):
             raise SystemExit(1)
+        if not args.proton_prefix and not adopt_legacy_prefix(paths):
+            raise SystemExit(1)
         run.run(paths, executable=args.executable, profile=args.profile, vanilla=args.vanilla)
 
     if args.command == "steam":
@@ -117,7 +129,8 @@ def main():
         if not use_steam_prefix(args, paths):
             logger.error("- [Could not set up the Steam prefix, aborting]")
             raise SystemExit(1)
-        if not steam.add_to_library(paths):
+        executable = run.DEFAULT_EXECUTABLE if args.executable is True else args.executable
+        if not steam.add_to_library(paths, executable=executable, profile=args.profile):
             logger.error("- [Failed to add Mod Organizer 2 to the Steam library]")
             raise SystemExit(1)
 

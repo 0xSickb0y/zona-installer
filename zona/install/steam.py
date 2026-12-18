@@ -38,8 +38,35 @@ def shortcut_appid(exe, name):
     return zlib.crc32(f'"{exe}"{name}'.encode()) | 0x80000000
 
 
-def add_shortcut(shortcuts_file, name, exe, start_dir, launch_options, icon="", sort_as=""):
-    """Add the shortcut to a user's shortcuts.vdf, or refresh it if one with this name exists."""
+def mo2_launch_args(executable=None, profile=None):
+    """MO2 arguments that make the shortcut start an executable directly (like `zona run`):
+    ['-p "<profile>"', '"moshortcut://:<executable>"']. Empty list = open MO2's window."""
+    if not executable:
+        return []
+    args = [f'-p "{profile}"'] if profile else []
+    return args + [f'"moshortcut://:{executable}"']
+
+
+def with_mo2_args(launch_options, mo2_args):
+    """Put zona's MO2 arguments right after %command%, replacing any earlier ones (a previous
+    `zona steam -e`). Everything else in the launch options (the user's own variables,
+    gamemoderun, ...) is kept. Options without %command% get one, since the args need it."""
+    if "%command%" not in launch_options:
+        launch_options = f"{launch_options} %command%".strip()
+    before, _, after = launch_options.partition("%command%")
+    after = re.sub(r'\s*"moshortcut://[^"]*"', "", after)
+    after = re.sub(r'\s*-p\s+"[^"]*"', "", after)
+    added = "".join(f" {arg}" for arg in mo2_args)
+    return f"{before}%command%{added}{after}"
+
+
+def add_shortcut(shortcuts_file, name, exe, start_dir, launch_options, icon="", sort_as="", mo2_args=()):
+    """Add the shortcut to a user's shortcuts.vdf, or refresh it if one with this name exists.
+
+    `launch_options` is only used for a new shortcut, or one whose launch options don't hold
+    %command%; otherwise the existing ones are kept (they may hold the user's own settings) and
+    only zona's MO2 arguments (`mo2_args`) after %command% are updated.
+    """
     appid = shortcut_appid(exe, name)
     raw = shortcuts_file.read_bytes() if shortcuts_file.exists() else b""
     data = vdf.binary_loads(raw) if raw else {}
@@ -56,12 +83,14 @@ def add_shortcut(shortcuts_file, name, exe, start_dir, launch_options, icon="", 
         }
     # only these fields are ours; anything else the user customized (tags, ...) is kept
     entry = shortcuts[slot]
+    current = next((v for k, v in entry.items() if k.lower() == "launchoptions"), "")
+    base = current if "%command%" in current else launch_options
     fields = {
         "appid": appid - 2**32,  # stored as signed 32-bit int
         "AppName": name,
         "Exe": f'"{exe}"',
         "StartDir": f'"{start_dir}"',
-        "LaunchOptions": launch_options,
+        "LaunchOptions": with_mo2_args(base, mo2_args) if (mo2_args or "%command%" in base) else base,
         "icon": icon,
         "sortas": sort_as,
     }
@@ -129,9 +158,15 @@ def set_compat_tool(config_vdf, appid, tool):
     return True
 
 
-def add_to_library(paths):
+def add_to_library(paths, executable=None, profile=None):
     """Add Mod Organizer 2 to Steam's library as a non-Steam game, forced to GE-Proton and
-    pointed at the prefix zona installed. Returns True on success."""
+    pointed at the prefix zona installed. Returns True on success.
+
+    With `executable` (an MO2 executable title, e.g. 'Anomaly (DX11-AVX)') the shortcut starts
+    that executable directly, like `zona run`: MO2 runs without its window. Without it the
+    shortcut opens MO2, which also undoes an earlier `executable`. `profile` picks the MO2
+    profile for `executable`.
+    """
     if steam_running():
         logger.error("- [Steam is running: close it completely and run this again]")
         return False
@@ -166,6 +201,22 @@ def add_to_library(paths):
         logger.error(f"- [ModOrganizer.exe not found inside '{mo2_dir}']")
         return False
     exe = mo2_dir / "ModOrganizer.exe"
+
+    if executable or profile:
+        from zona.run import mo2_executables, mo2_profiles  # here: zona.run imports zona.install
+        if not executable:
+            logger.error("- [--profile needs -e: it picks the profile the game starts with]")
+            return False
+        executables = mo2_executables(mo2_dir)
+        if executable not in executables:
+            logger.error(f"- [Mod Organizer 2 has no executable called '{executable}']")
+            logger.error(f"- [Available: {', '.join(executables) or 'none'}]")
+            return False
+        if profile and profile not in mo2_profiles(mo2_dir):
+            logger.error(f"- [Mod Organizer 2 has no profile called '{profile}']")
+            logger.error(f"- [Available: {', '.join(mo2_profiles(mo2_dir))}]")
+            return False
+    mo2_args = mo2_launch_args(executable, profile)
 
     users = sorted(p for p in (root / "userdata").iterdir() if p.name.isdigit() and p.name != "0")
     if not users:
@@ -204,11 +255,18 @@ def add_to_library(paths):
         if shortcuts_file.exists():
             path_ops.backup_file(shortcuts_file)
         try:
-            add_shortcut(shortcuts_file, SHORTCUT_NAME, exe, mo2_dir, launch_options, str(icon), SHORTCUT_SORT_AS)
+            add_shortcut(shortcuts_file, SHORTCUT_NAME, exe, mo2_dir, launch_options, str(icon), SHORTCUT_SORT_AS, mo2_args)
         except (OSError, SyntaxError, ValueError) as error:
             logger.error(f"- [Could not update '{shortcuts_file}': {error}]")
             return False
         logger.info(f"- [Shortcut '{SHORTCUT_NAME}' written for Steam user {user.name}]")
+
+    if executable:
+        logger.info(f"- [The shortcut starts '{executable}' directly"
+                    + (f" with profile '{profile}'" if profile else "")
+                    + " (undo with 'zona steam' or 'zona mo2 --steam')]")
+    else:
+        logger.info("- [The shortcut opens Mod Organizer 2]")
 
     # force GE-Proton for it
     config_vdf = root / "config" / "config.vdf"

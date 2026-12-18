@@ -195,6 +195,12 @@ def cli_arguments():
                     "background without a window: it is what applies ZONA's mods.",
     )
     run_command.add_argument(
+        "-p", "--proton-prefix",
+        metavar="DIR",
+        help="Wine prefix to use, the folder that holds drive_c (default: <install dir>/prefix/pfx, "
+             "or the Steam shortcut's)",
+    )
+    run_command.add_argument(
         "-e", "--exe",
         dest="executable",
         metavar="TITLE",
@@ -211,13 +217,34 @@ def cli_arguments():
         help="Bypass Mod Organizer 2 and start plain Anomaly WITHOUT any ZONA mods (for testing)",
     )
 
-    sub.add_parser(
+    steam_command = sub.add_parser(
         "steam",
         parents=[mo2_parser],
         help="Add Mod Organizer 2 to the Steam library as a non-Steam game",
         description="Add ZONA's Mod Organizer 2 to the Steam library, forced to the chosen Proton. An install "
                     "outside the Steam libraries is moved into one (common/ for the game, compatdata/ for the "
-                    "prefix), after checking the free space. Steam must be closed.",
+                    "prefix), after checking the free space. With -e the library entry starts the game directly "
+                    "instead (like 'zona run'); run 'zona steam' without -e to make it open Mod Organizer 2 again. "
+                    "Steam must be closed.",
+    )
+    steam_command.add_argument(
+        "-e", "--exe",
+        dest="executable",
+        metavar="TITLE",
+        nargs="?",
+        const=True,  # -e alone: the default executable (resolved in main)
+        help="Make the Steam entry start this MO2 executable directly, without MO2's window "
+             "(-e alone: 'Anomaly (DX11-AVX)')",
+    )
+    steam_command.add_argument(
+        "--profile",
+        metavar="NAME",
+        help="MO2 profile the game starts with, used with -e (default: the last one used in MO2)",
+    )
+    mo2_command.add_argument(
+        "--steam",
+        action="store_true",
+        help="Make the Steam library entry open Mod Organizer 2 again (undoes 'zona steam -e'); Steam must be closed",
     )
 
     stylesheet_parser = argparse.ArgumentParser(add_help=False)

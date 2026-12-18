@@ -89,7 +89,7 @@ To work on the installer itself, use `pip install -e .` instead, so `zona` runs 
 | `zona install`  | working     | Run `setup`, then extract Anomaly, the modded exes, HUD, MO2, profiles and the modpack, and write the MO2 INIs |
 | `zona mo2`      | working     | Launch Mod Organizer 2 through Proton                                    |
 | `zona run`      | working     | Start the game directly, without MO2's window (MO2 still applies the mods in the background) |
-| `zona steam`    | working     | Add MO2 to the Steam library as a non-Steam game (forced to the chosen Proton) |
+| `zona steam`    | working     | Add MO2 to the Steam library as a non-Steam game (forced to the chosen Proton); with `-e` the entry starts the game directly, like `zona run` |
 | `zona stylesheet` | working   | Install and activate the S.T.A.L.K.E.R. theme in an existing MO2           |
 | `zona keybinds` | working     | Open the ZONA keybind pictures in the default image viewer                  |
 | `zona delete`   | planned     | Remove the installed files and directories                                  |
@@ -104,14 +104,14 @@ To work on the installer itself, use `pip install -e .` instead, so `zona` runs 
 | `-s`, `--steam-runners DIR`| setup, install, delete, mo2, run, steam | Where GE-Proton is looked up / stored (default: Steam's `compatibilitytools.d`) |
 | `-r`, `--runner DIR`       | setup, install, delete, mo2, run, steam | Use this Proton instead of GE-Proton, e.g. `~/.steam/steam/steamapps/common/Proton - Experimental` |
 | `-p`, `--proton-prefix DIR`| setup, install, delete, mo2, run      | Proton prefix to use (default: `<install dir>/prefix/pfx`; not with `--steam`) |
-| `--steam`                  | install                               | Also add MO2 to the Steam library                   |
+| `--steam`                  | install, mo2                          | install: also add MO2 to the Steam library. mo2: make the Steam entry open MO2 again (undoes `zona steam -e`) |
 | `--mo2-stylesheet`         | install, mo2                                    | Also install and activate the S.T.A.L.K.E.R. MO2 theme |
 | `--mo2-profile {POTATO,SSS21,SSS23.5}` | install, mo2 | MO2 profile to open on (default `SSS23.5`): `ZONA V1.38 (Potato)`, `ZONA V1.38 SSS21 (Basic Graphics)` or `ZONA V1.38 SSS23.5 (High Graphics)` |
 | `--clean-hud`              | install, mo2                                    | Install the clean HUD (default)                     |
 | `--bhs-hud`                | install, mo2                                    | Install the BHS HUD; disables the Medik health monitor mods in the SSS23.5 profile |
 | `-e`, `--modded-exes {regular,mt}` | install                      | Which modded exes to install (default `regular`); see below |
-| `-e`, `--exe TITLE`        | run                                   | MO2 executable to start, as named in MO2 (default `Anomaly (DX11-AVX)`) |
-| `--profile NAME`           | run                                   | MO2 profile to start with, by its full name (default: the last one used in MO2) |
+| `-e`, `--exe TITLE`        | run, steam                            | MO2 executable to start, as named in MO2 (default `Anomaly (DX11-AVX)`). steam: the library entry starts it directly; `-e` alone uses the default; `zona steam` without `-e` reverts |
+| `--profile NAME`           | run, steam                            | MO2 profile to start with, by its full name (default: the last one used in MO2) |
 | `--vanilla`                | run                                   | Bypass MO2 and start plain Anomaly **without** any ZONA mods (for testing) |
 
 ### HUD
