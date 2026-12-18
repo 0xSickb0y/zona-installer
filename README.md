@@ -78,7 +78,10 @@ To work on the installer itself, use `pip install -e .` instead, so `zona` runs 
 > | HUD | `bhs_hud.7z` and/or `clean_hud.7z` |
 >
 > A file with the right name but a wrong MD5 is treated as corrupted, and zona offers to replace it.
-> GE-Proton is not needed in this folder: any Proton already installed is used (see `-r`).
+> GE-Proton is not needed in this folder: any Proton already installed is used (see `-r`), including
+> Steam's own Protons and system-wide ones installed by your distro, such as CachyOS's `proton-cachyos`
+> (`/usr/share/steam/compatibilitytools.d`, `/usr/local/share/steam/compatibilitytools.d` and
+> `$STEAM_EXTRA_COMPAT_TOOLS_PATHS`).
 
 ### Commands
 
@@ -93,6 +96,7 @@ To work on the installer itself, use `pip install -e .` instead, so `zona` runs 
 | `zona stylesheet` | working   | Install and activate the S.T.A.L.K.E.R. theme in an existing MO2           |
 | `zona keybinds` | working     | Open the ZONA keybind pictures in the default image viewer                  |
 | `zona delete`   | planned     | Remove the installed files and directories                                  |
+| `zona --version` | working    | Show the installer version and the ZONA modpack version it installs         |
 
 ### Options
 
@@ -150,6 +154,27 @@ zona install --modded-exes mt      # MT (multithreaded test) build
 >   and only re-extracts when the choice changes. Anomaly's original `bin` folder is backed up once as
 >   `bin (Anomaly Original)` before the first modded exes are installed.
 
+### Running the game
+
+`zona mo2` opens Mod Organizer 2, where you press Run. `zona run` skips that window and starts the game
+straight away:
+
+```sh
+zona run                                                  # Anomaly (DX11-AVX), MO2's last-used profile
+zona run -e "AnomalyDX12"                                 # another executable, by its name in MO2
+zona run --profile "ZONA V1.38 SSS21 (Basic Graphics)"    # another profile, by its full name
+```
+
+> **Note**
+> - MO2 still runs, without its window: it is what puts ZONA's mods into the game folder (through its
+>   virtual file system), so the game can't be started without it. `zona run` launches it the same way as
+>   MO2's own desktop shortcuts (`ModOrganizer.exe "moshortcut://:<executable>"`); MO2 exits with the game.
+> - `-e` and `--profile` are checked against MO2's executables and profiles before anything starts; a wrong
+>   name lists the valid ones.
+> - `zona run --vanilla` really bypasses MO2 and starts plain Anomaly **without any ZONA mods**. It's only
+>   meant for testing (e.g. to tell whether a problem comes from the mods).
+> - Like `zona mo2`, it uses the Steam shortcut's prefix when ZONA is in your Steam library.
+
 ### Steam integration
 
 `zona install --steam` (or `zona steam` after any install) adds Mod Organizer 2 to
@@ -175,12 +200,20 @@ Steam as a non-Steam game and forces the chosen Proton as its compatibility tool
 - Removing ZONA from the Steam library keeps both the game files and its prefix (Steam doesn't delete a
   non-Steam game's `compatdata`). Run `zona steam` to add it back: the same prefix is used again. If the
   prefix itself was deleted, `zona install --steam` (with the same `-i`) rebuilds it; nothing is extracted again.
+- **Skip MO2's window from Steam too**: `zona steam -e` makes the library entry start the game directly, like
+  `zona run` (`-e "<executable>"` and `--profile "<name>"` work the same way). It adds
+  `"moshortcut://:<executable>"` after `%command%` in the shortcut's launch options; the shortcut still
+  points at `ModOrganizer.exe`, so it keeps its prefix, playtime and artwork. `zona steam` or
+  `zona install --steam` without `-e`, or `zona mo2 --steam`, make the entry open MO2 again.
+- Re-running `zona steam` keeps the launch options you set in Steam (variables, `gamemoderun`, …): only
+  zona's MO2 arguments after `%command%` are changed.
 
 ### Example
 
 ```sh
 zona install            # full install with the defaults
 zona mo2                # launch Mod Organizer 2 afterwards
+zona run                # or start the game directly, without MO2's window
 ```
 
 During `install`, Anomaly is launched once (if needed) to generate the runtime
@@ -190,13 +223,15 @@ files MO2 expects. Close it when it reaches the main menu to continue.
 
 Everything about *what* gets installed lives in [zona/config.toml](zona/config.toml):
 
-- modpack version
 - default install and archive directories
 - Wine components and DLL overrides applied to the prefix
 - the HUD (`clean`, `bhs`) and exes (`regular`, `mt`) variants
 - every artifact: URL (HTTP, GitHub release or magnet link), filename, md5 and destination
 - the modpack sources: a single archive or a multipart set (`one_of = "modpack"`),
   either of which is enough
+
+The ZONA modpack version (e.g. `1.38`) is in [zona/version](zona/version). The installer's own version is
+`version` in [pyproject.toml](pyproject.toml). `zona --version` shows both.
 
 ## Development
 
@@ -216,8 +251,9 @@ pyproject.toml
 zona/
 ├── main.py                   # entry point, dispatches the commands
 ├── config.toml               # what gets installed (URLs, md5s, destinations, HUD/exes choices)
+├── version                   # the ZONA modpack version (e.g. 1.38)
 ├── core/
-│   ├── config.py             # reads config.toml, defines the CLI with argparse
+│   ├── config.py             # reads config.toml and version, defines the CLI with argparse
 │   ├── banner.py             # random startup banner and tip from assets/
 │   ├── log.py                # colored logging
 │   ├── progress.py           # single-line download progress, shared by concurrent downloads
